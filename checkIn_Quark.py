@@ -20,7 +20,11 @@ import requests
 
 INFO_URL = "https://drive-m.quark.cn/1/clouddrive/capacity/growth/info"
 SIGN_URL = "https://drive-m.quark.cn/1/clouddrive/capacity/growth/sign"
+MEMBER_INFO_URL = "https://drive-member.quark.cn/1/clouddrive/capacity/growth/info"
+MEMBER_SIGN_URL = "https://drive-member.quark.cn/1/clouddrive/capacity/growth/sign"
 REQUIRED_PARAMS = ("kps", "sign", "vcode")
+# iOS captures carry the same credentials under *_wg names on drive-member.
+PARAM_ALIASES = {"kps": "kps_wg", "sign": "sign_wg"}
 
 
 class ConfigError(ValueError):
@@ -68,7 +72,16 @@ def extract_params(url: str) -> dict[str, str]:
         if key not in query:
             query[key] = unquote(value)
 
-    return {name: query.get(name, "") for name in REQUIRED_PARAMS}
+    params = {}
+    for name in REQUIRED_PARAMS:
+        params[name] = query.get(name) or query.get(PARAM_ALIASES.get(name, ""), "")
+    if query.get("kps_wg") or query.get("sign_wg"):
+        params["_wg"] = "1"
+        params["kps_wg"] = query.get("kps_wg", "")
+        params["sign_wg"] = query.get("sign_wg", "")
+    if query.get("fr"):
+        params["fr"] = query["fr"]
+    return params
 
 
 def parse_account(entry: str, index: int) -> dict[str, str]:
@@ -135,11 +148,27 @@ class Quark:
         return f"{size:.2f} {units[unit_index]}"
 
     def _params(self) -> dict[str, str]:
+        if self.account.get("_wg"):
+            return {
+                "pr": "ucpro",
+                "fr": self.account.get("fr") or "iphone",
+                "kps_wg": self.account.get("kps_wg") or self.account["kps"],
+                "sign_wg": self.account.get("sign_wg") or self.account["sign"],
+                "vcode": self.account["vcode"],
+            }
         return {
             "pr": "ucpro",
             "fr": "android",
             **{key: self.account[key] for key in REQUIRED_PARAMS},
         }
+
+    @property
+    def _info_url(self) -> str:
+        return MEMBER_INFO_URL if self.account.get("_wg") else INFO_URL
+
+    @property
+    def _sign_url(self) -> str:
+        return MEMBER_SIGN_URL if self.account.get("_wg") else SIGN_URL
 
     def _request(self, method: str, url: str, **kwargs) -> dict:
         stage = "查询签到状态" if method == "GET" else "提交签到"
@@ -169,7 +198,7 @@ class Quark:
         raise QuarkAPIError(f"{stage}重试耗尽")
 
     def get_growth_info(self) -> dict:
-        payload = self._request("GET", INFO_URL, params=self._params())
+        payload = self._request("GET", self._info_url, params=self._params())
         data = payload.get("data")
         if not isinstance(data, dict):
             raise QuarkAPIError(_api_error_message(payload, "获取成长信息失败"))
@@ -178,7 +207,7 @@ class Quark:
     def get_growth_sign(self) -> int | float:
         payload = self._request(
             "POST",
-            SIGN_URL,
+            self._sign_url,
             params=self._params(),
             json={"sign_cyclic": True},
         )
