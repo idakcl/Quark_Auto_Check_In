@@ -7,11 +7,13 @@ and the newer captured-URL format are supported.
 
 from __future__ import annotations
 
+import json
 import os
 import random
 import re
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 from urllib.parse import unquote, urlparse
 
@@ -122,6 +124,33 @@ def _api_error_message(payload: dict, fallback: str) -> str:
     if code is not None:
         return f"{fallback}（code={code}）"
     return fallback
+
+
+def record_history(reward, accumulated, total_capacity, progress, target) -> None:
+    """Append today's sign-in to sign-history.json (one entry per day)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sign-history.json")
+    today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            history = json.load(fh)
+        if not isinstance(history, list):
+            history = []
+    except (OSError, ValueError):
+        history = []
+    entry = {
+        "date": today,
+        "reward_bytes": int(reward or 0),
+        "accumulated_bytes": int(accumulated or 0),
+        "total_capacity_bytes": int(total_capacity or 0),
+        "progress": progress,
+        "target": target,
+    }
+    history = [h for h in history if h.get("date") != today]
+    history.append(entry)
+    history.sort(key=lambda h: h.get("date", ""))
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(history, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
 
 
 class Quark:
@@ -238,6 +267,7 @@ class Quark:
 
         if cap_sign.get("sign_daily"):
             reward = cap_sign.get("sign_daily_reward", 0)
+            record_history(reward, accumulated, total_capacity, progress, target)
             lines.append(
                 f"✅ 今日已签到 +{self.convert_bytes(reward)}，"
                 f"连签进度（{progress}/{target}）"
@@ -255,6 +285,7 @@ class Quark:
                 reward = verified.get("sign_daily_reward", 0)
                 lines.append("✅ 复查确认今日已签到")
                 return "\n".join(lines)
+            record_history(reward, accumulated, total_capacity, progress, target)
             next_progress = progress + 1 if isinstance(progress, int) else "?"
             lines.append(
                 f"✅ 签到成功 +{self.convert_bytes(reward)}，"

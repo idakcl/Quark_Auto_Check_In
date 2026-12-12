@@ -1,0 +1,10 @@
+[
+  {
+    "date": "2026-12-12",
+    "reward_bytes": 20971520,
+    "accumulated_bytes": 20971520,
+    "total_capacity_bytes": 0,
+    "progress": 1,
+    "target": 7
+  }
+]
