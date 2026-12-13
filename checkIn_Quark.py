@@ -129,7 +129,8 @@ def _api_error_message(payload: dict, fallback: str) -> str:
 def record_history(reward, accumulated, total_capacity, progress, target) -> None:
     """Append today's sign-in to sign-history.json (one entry per day)."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sign-history.json")
-    today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+    now = datetime.now(timezone(timedelta(hours=8)))
+    today = now.strftime("%Y-%m-%d")
     try:
         with open(path, encoding="utf-8") as fh:
             history = json.load(fh)
@@ -139,6 +140,7 @@ def record_history(reward, accumulated, total_capacity, progress, target) -> Non
         history = []
     entry = {
         "date": today,
+        "signed_at": now.strftime("%Y-%m-%d %H:%M:%S"),
         "reward_bytes": int(reward or 0),
         "accumulated_bytes": int(accumulated or 0),
         "total_capacity_bytes": int(total_capacity or 0),
