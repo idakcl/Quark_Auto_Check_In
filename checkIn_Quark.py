@@ -287,8 +287,11 @@ class Quark:
                 reward = verified.get("sign_daily_reward", 0)
                 lines.append("✅ 复查确认今日已签到")
                 return "\n".join(lines)
-            record_history(reward, accumulated, total_capacity, progress, target)
-            next_progress = progress + 1 if isinstance(progress, int) else "?"
+            fresh = self.get_growth_info()
+            fcap = fresh.get("cap_sign") or {}
+            fcomp = fresh.get("cap_composition") or {}
+            record_history(reward, fcomp.get("sign_reward", accumulated), fresh.get("total_capacity", total_capacity), fcap.get("sign_progress", progress), fcap.get("sign_target", target))
+            next_progress = fcap.get("sign_progress", progress + 1 if isinstance(progress, int) else "?")
             lines.append(
                 f"✅ 签到成功 +{self.convert_bytes(reward)}，"
                 f"连签进度（{next_progress}/{target}）"
