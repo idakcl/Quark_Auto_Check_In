@@ -68,5 +68,14 @@
     "total_capacity_bytes": 1110521675776,
     "progress": 1,
     "target": 7
+  },
+  {
+    "date": "2026-12-20",
+    "signed_at": "2026-12-20 13:42:06",
+    "reward_bytes": 41943040,
+    "accumulated_bytes": 314572800,
+    "total_capacity_bytes": 1110563618816,
+    "progress": 2,
+    "target": 7
   }
 ]
